@@ -41,6 +41,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const [supplier, setSupplier] = useState('');
   const [debitFromCapital, setDebitFromCapital] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   // Simulador de canal
   const [showSimulator, setShowSimulator] = useState(false);
@@ -96,7 +97,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const priceOLX = calculateIdealPrice(costPrice, desiredProfit, 10); // OLX Pay ~10%
   const priceCard = calculateIdealPrice(costPrice, desiredProfit, 3.5); // Maquininha ~3.5%
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -137,9 +138,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
         description: description.trim() || undefined,
         supplier: supplier.trim() || undefined,
       });
+      onClose();
     } else {
-      addProduct(
-        {
+      setIsSaving(true);
+      try {
+        const saved = await addProduct({
           name: name.trim(),
           kind,
           category,
@@ -152,12 +155,19 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           warrantyDays,
           description: description.trim() || undefined,
           supplier: supplier.trim() || undefined,
-        },
-        debitFromCapital
-      );
+        }, debitFromCapital);
+        if (!saved) {
+          setErrorMessage('O produto não foi salvo no Supabase. Confira a conexão e tente novamente.');
+          return;
+        }
+        onClose();
+      } catch (error) {
+        console.error('Erro ao salvar produto:', error);
+        setErrorMessage('Não foi possível salvar o produto. Tente novamente.');
+      } finally {
+        setIsSaving(false);
+      }
     }
-
-    onClose();
   };
 
   return (
@@ -180,6 +190,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            disabled={isSaving}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
           >
             <X className="w-5 h-5" />
@@ -547,15 +558,17 @@ export const ProductModal: React.FC<ProductModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={isSaving}
               className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             >
               Cancelar
             </button>
             <button
               type="submit"
+              disabled={isSaving}
               className="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-600/20 transition cursor-pointer"
             >
-              {isEditing ? 'Salvar Alterações' : (isService ? 'Cadastrar Serviço' : 'Cadastrar Produto')}
+              {isSaving ? 'Salvando no Supabase...' : isEditing ? 'Salvar Alterações' : (isService ? 'Cadastrar Serviço' : 'Cadastrar Produto')}
             </button>
           </div>
         </form>

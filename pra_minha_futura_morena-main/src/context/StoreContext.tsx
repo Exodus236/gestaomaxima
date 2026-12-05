@@ -54,7 +54,7 @@ interface StoreContextType {
   supabaseLoading: boolean;
   refreshFromSupabase: () => Promise<void>;
   // Produtos
-  addProduct: (product: Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'userId'>, debitFromCapital?: boolean) => void;
+  addProduct: (product: Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'userId'>, debitFromCapital?: boolean) => Promise<boolean>;
   updateProduct: (id: string, updates: Partial<Product>) => void;
   updateSale: (id: string, updates: Partial<Pick<Sale, 'afterSaleStatus' | 'followUpDate' | 'afterSaleNotes'>>) => void;
   deleteProduct: (id: string) => void;
@@ -75,7 +75,7 @@ interface StoreContextType {
     customerPhone?: string;
     warrantyDays?: number;
     notes?: string;
-  }) => { success: boolean; error?: string };
+  }) => Promise<{ success: boolean; error?: string }>;
   cancelSale: (saleId: string) => void;
   receivePendingPayment: (saleId: string, amount: number) => void;
   // Financeiro
@@ -496,10 +496,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     });
   }, [products, sales, tasks, user?.id, hydratedStorageKey, getStorageKey]);
-  const addProduct = (
+  const addProduct = async (
     newProdData: Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'userId'>,
     debitFromCapital: boolean = false
-  ) => {
+  ): Promise<boolean> => {
     const newId = `prod-${Date.now()}`;
     const now = new Date().toISOString();
     const newProduct: Product = {
@@ -517,14 +517,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       updatedAt: now,
     };
 
+    const productSaved = await syncProductToSupabase(newProduct, user?.id);
+    if (!productSaved) return false;
+
     setProducts((prev) => [newProduct, ...prev]);
-    syncProductToSupabase(newProduct, user?.id);
+    const pendingSyncs: Promise<boolean>[] = [];
 
     if (debitFromCapital && newProduct.quantity > 0 && newProduct.costPrice > 0) {
       const totalCost = newProduct.costPrice * newProduct.quantity;
       const newCapital = capital - totalCost;
       setCapital(newCapital);
-      syncSettingsToSupabase(newCapital, pixKey, user?.id);
+      pendingSyncs.push(syncSettingsToSupabase(newCapital, pixKey, user?.id));
 
       const tx: FinancialTransaction = {
         id: `tx-${Date.now()}`,
@@ -536,7 +539,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         date: now,
       };
       setTransactions((prev) => [tx, ...prev]);
-      syncTransactionToSupabase(tx, user?.id);
+      pendingSyncs.push(syncTransactionToSupabase(tx, user?.id));
     }
 
     if (newProduct.kind !== 'servico' && (!newProduct.photoUrl || newProduct.photoUrl.trim() === '')) {
@@ -548,6 +551,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         notes: 'Produto cadastrado sem foto de capa.',
       });
     }
+
+    await Promise.all(pendingSyncs);
+    return true;
   };
 
   const updateProduct = (id: string, updates: Partial<Product>) => {
@@ -753,7 +759,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   // AÇÕES: VENDAS
-  const registerSale = (saleData: {
+  const registerSale = async (saleData: {
     productId: string;
     quantity: number;
     unitFinalPrice: number;
@@ -766,7 +772,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     customerPhone?: string;
     warrantyDays?: number;
     notes?: string;
-  }): { success: boolean; error?: string } => {
+  }): Promise<{ success: boolean; error?: string }> => {
     const product = products.find((p) => p.id === saleData.productId);
     if (!product) return { success: false, error: 'Produto não encontrado.' };
 
@@ -836,23 +842,28 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       soldAt: now,
     };
 
+    const saleSaved = await syncSaleToSupabase(newSale, user?.id);
+    if (!saleSaved) {
+      return {
+        success: false,
+        error: 'Não foi possível salvar a venda no Supabase. Confira a conexão e tente novamente.',
+      };
+    }
+
     setSales((prev) => [newSale, ...prev]);
-    syncSaleToSupabase(newSale, user?.id);
+    const pendingSyncs: Promise<boolean>[] = [];
 
     if (!isService) {
+      const newQuantity = product.quantity - saleQuantity;
+      const updatedProduct = {
+        ...product,
+        quantity: newQuantity,
+        status: newQuantity <= 0 ? 'esgotado' : product.status,
+        updatedAt: now,
+      };
+      pendingSyncs.push(syncProductToSupabase(updatedProduct, user?.id));
       setProducts((prev) =>
-        prev.map((p) => {
-          if (p.id !== product.id) return p;
-          const newQty = p.quantity - saleQuantity;
-          const updated = {
-            ...p,
-            quantity: newQty,
-            status: newQty <= 0 ? 'esgotado' : p.status,
-            updatedAt: now,
-          };
-          syncProductToSupabase(updated, user?.id);
-          return updated;
-        })
+        prev.map((p) => (p.id === product.id ? updatedProduct : p))
       );
     }
 
@@ -861,7 +872,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (actualCashIn > 0) {
       const newCapital = capital + actualCashIn;
       setCapital(newCapital);
-      syncSettingsToSupabase(newCapital, pixKey, user?.id);
+      pendingSyncs.push(syncSettingsToSupabase(newCapital, pixKey, user?.id));
 
       const tx: FinancialTransaction = {
         id: `tx-${Date.now()}`,
@@ -875,7 +886,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         date: now,
       };
       setTransactions((prev) => [tx, ...prev]);
-      syncTransactionToSupabase(tx, user?.id);
+      pendingSyncs.push(syncTransactionToSupabase(tx, user?.id));
     }
 
     if (amountPending > 0) {
@@ -924,6 +935,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
 
+    await Promise.all(pendingSyncs);
     return { success: true };
   };
 

@@ -34,6 +34,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
   const [warrantyDays, setWarrantyDays] = useState<number>(90);
   const [notes, setNotes] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const availableProducts = products.filter((p) => p.kind === 'servico' || p.quantity > 0);
   const selectedProduct = products.find((p) => p.id === productId);
@@ -99,7 +100,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
   const isBelowMinPrice = selectedProduct && unitFinalPrice < selectedProduct.minPrice;
   const isBelowCost = selectedProduct && unitFinalPrice < selectedProduct.costPrice;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
 
@@ -125,25 +126,33 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
       return;
     }
 
-    const result = registerSale({
-      productId: selectedProduct.id,
-      quantity: saleQuantity,
-      unitFinalPrice,
-      feeAmount,
-      paymentMethod,
-      channel,
-      paymentStatus,
-      amountPaid: paymentStatus === 'pago' ? totalReceived : amountPaid,
-      customerName: customerName.trim() || undefined,
-      customerPhone: customerPhone.trim() || undefined,
-      warrantyDays,
-      notes: notes.trim() || undefined,
-    });
+    setIsSaving(true);
+    try {
+      const result = await registerSale({
+        productId: selectedProduct.id,
+        quantity: saleQuantity,
+        unitFinalPrice,
+        feeAmount,
+        paymentMethod,
+        channel,
+        paymentStatus,
+        amountPaid: paymentStatus === 'pago' ? totalReceived : amountPaid,
+        customerName: customerName.trim() || undefined,
+        customerPhone: customerPhone.trim() || undefined,
+        warrantyDays,
+        notes: notes.trim() || undefined,
+      });
 
-    if (result.success) {
-      onClose();
-    } else {
-      setErrorMessage(result.error || 'Erro ao registrar venda.');
+      if (result.success) {
+        onClose();
+      } else {
+        setErrorMessage(result.error || 'Erro ao registrar venda.');
+      }
+    } catch (error) {
+      console.error('Erro ao registrar venda:', error);
+      setErrorMessage('Não foi possível registrar a venda. Tente novamente.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -167,6 +176,7 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            disabled={isSaving}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -448,17 +458,18 @@ export const NewSaleModal: React.FC<NewSaleModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={isSaving}
               className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              disabled={!selectedProduct || availableProducts.length === 0}
+              disabled={isSaving || !selectedProduct || availableProducts.length === 0}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-emerald-600/20 transition cursor-pointer"
             >
               <CheckCircle className="w-4 h-4" />
-              <span>{isService ? 'Registrar Venda do Serviço' : 'Concluir Venda'}</span>
+              <span>{isSaving ? 'Salvando no Supabase...' : isService ? 'Registrar Venda do Serviço' : 'Concluir Venda'}</span>
             </button>
           </div>
         </form>

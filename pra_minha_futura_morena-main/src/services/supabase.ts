@@ -273,7 +273,7 @@ export async function fetchAllSupabaseData(userId?: string): Promise<{
   }
 }
 
-export async function syncProductToSupabase(product: Product, userId?: string) {
+export async function syncProductToSupabase(product: Product, userId?: string): Promise<boolean> {
   try {
     const payload = mapProductToDb(product, userId);
     const { error } = await supabase.from('products').upsert(payload);
@@ -285,13 +285,18 @@ export async function syncProductToSupabase(product: Product, userId?: string) {
         const { error: fallbackError } = await supabase.from('products').upsert(fallback);
         if (fallbackError) {
           console.error('Erro ao sincronizar produto sem user_id com Supabase:', fallbackError);
+          return false;
         }
+        return true;
       } else {
         console.error('Erro ao sincronizar produto com Supabase:', error);
+        return false;
       }
     }
+    return true;
   } catch (err) {
     console.error('Erro ao sincronizar produto com Supabase:', err);
+    return false;
   }
 }
 
@@ -303,7 +308,7 @@ export async function deleteProductFromSupabase(id: string) {
   }
 }
 
-export async function syncSaleToSupabase(sale: Sale, userId?: string) {
+export async function syncSaleToSupabase(sale: Sale, userId?: string): Promise<boolean> {
   try {
     const payload = mapSaleToDb(sale, userId);
     const { error } = await supabase.from('sales').upsert(payload);
@@ -314,13 +319,18 @@ export async function syncSaleToSupabase(sale: Sale, userId?: string) {
         const { error: fallbackError } = await supabase.from('sales').upsert(fallback);
         if (fallbackError) {
           console.error('Erro ao sincronizar venda sem user_id com Supabase:', fallbackError);
+          return false;
         }
+        return true;
       } else {
         console.error('Erro ao sincronizar venda com Supabase:', error);
+        return false;
       }
     }
+    return true;
   } catch (err) {
     console.error('Erro ao sincronizar venda com Supabase:', err);
+    return false;
   }
 }
 
@@ -332,7 +342,7 @@ export async function deleteSaleFromSupabase(id: string) {
   }
 }
 
-export async function syncTransactionToSupabase(tx: FinancialTransaction, userId?: string) {
+export async function syncTransactionToSupabase(tx: FinancialTransaction, userId?: string): Promise<boolean> {
   try {
     const payload = mapTransactionToDb(tx, userId);
     const { error } = await supabase.from('financial_transactions').upsert(payload);
@@ -343,17 +353,22 @@ export async function syncTransactionToSupabase(tx: FinancialTransaction, userId
         const { error: fallbackError } = await supabase.from('financial_transactions').upsert(fallback);
         if (fallbackError) {
           console.error('Erro ao sincronizar transação sem user_id com Supabase:', fallbackError);
+          return false;
         }
+        return true;
       } else {
         console.error('Erro ao sincronizar transação com Supabase:', error);
+        return false;
       }
     }
+    return true;
   } catch (err) {
     console.error('Erro ao sincronizar transação com Supabase:', err);
+    return false;
   }
 }
 
-export async function syncTaskToSupabase(task: StoreTask, userId?: string) {
+export async function syncTaskToSupabase(task: StoreTask, userId?: string): Promise<boolean> {
   try {
     const payload = mapTaskToDb(task, userId);
     const { error } = await supabase.from('store_tasks').upsert(payload);
@@ -364,13 +379,18 @@ export async function syncTaskToSupabase(task: StoreTask, userId?: string) {
         const { error: fallbackError } = await supabase.from('store_tasks').upsert(fallback);
         if (fallbackError) {
           console.error('Erro ao sincronizar tarefa sem user_id com Supabase:', fallbackError);
+          return false;
         }
+        return true;
       } else {
         console.error('Erro ao sincronizar tarefa com Supabase:', error);
+        return false;
       }
     }
+    return true;
   } catch (err) {
     console.error('Erro ao sincronizar tarefa com Supabase:', err);
+    return false;
   }
 }
 
@@ -382,7 +402,7 @@ export async function deleteTaskFromSupabase(id: string) {
   }
 }
 
-export async function syncSettingsToSupabase(capital: number, pixKey: string, userId?: string, nickname?: string) {
+export async function syncSettingsToSupabase(capital: number, pixKey: string, userId?: string, nickname?: string): Promise<boolean> {
   try {
     const settingId = userId ? `store_${userId}` : 'primary_store';
     const storeName = nickname?.trim() || 'RL Market';
@@ -406,12 +426,17 @@ export async function syncSettingsToSupabase(capital: number, pixKey: string, us
         });
         if (fallbackError) {
           console.error('Erro ao sincronizar configurações sem user_id com Supabase:', fallbackError);
+          return false;
         }
+        return true;
       } else {
         console.error('Erro ao sincronizar configurações com Supabase:', error);
+        return false;
       }
     }
+    return true;
   } catch (err) {
     console.error('Erro ao sincronizar configurações com Supabase:', err);
+    return false;
   }
 }
