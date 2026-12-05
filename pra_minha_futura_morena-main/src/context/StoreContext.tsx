@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   Product,
   Sale,
@@ -135,7 +135,7 @@ const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isGuest, loading: authLoading } = useAuth();
-  const isHydratedRef = useRef<boolean>(false);
+  const [hydratedStorageKey, setHydratedStorageKey] = useState<string | null>(null);
 
   // Chave de armazenamento dinamicamente isolada por usuário
   const getStorageKey = useCallback(() => {
@@ -305,10 +305,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Salvar no localStorage SOMENTE quando a hidratação estiver concluída e a auth resolvida
   useEffect(() => {
-    if (!isHydratedRef.current || authLoading) {
+    const key = getStorageKey();
+    if (hydratedStorageKey !== key || authLoading) {
       return;
     }
-    const key = getStorageKey();
     const payload = {
       capital,
       pixKey,
@@ -323,7 +323,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       savedAt: new Date().toISOString(),
     };
     localStorage.setItem(key, JSON.stringify(payload));
-  }, [capital, pixKey, nickname, products, sales, transactions, tasks, monthlyGoal, userXP, getStorageKey, user?.id, authLoading]);
+  }, [capital, pixKey, nickname, products, sales, transactions, tasks, monthlyGoal, userXP, getStorageKey, hydratedStorageKey, user?.id, authLoading]);
 
   // CARREGAR DADOS DO SUPABASE AO MUDAR USUÁRIO
   const refreshFromSupabase = useCallback(async () => {
@@ -427,7 +427,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // 1. Carrega imediatamente os dados locais do usuário atual
     loadLocalUserData();
-    isHydratedRef.current = true;
+    setHydratedStorageKey(getStorageKey());
 
     // 2. Se for usuário autenticado, tenta sincronizar com o Supabase
     if (user?.id) {
@@ -436,7 +436,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setSupabaseConnected(false);
       setSupabaseLoading(false);
     }
-  }, [authLoading, user?.id, isGuest, loadLocalUserData, refreshFromSupabase]);
+  }, [authLoading, user?.id, isGuest, getStorageKey, loadLocalUserData, refreshFromSupabase]);
 
   const setPixKey = (key: string) => {
     setPixKeyState(key);
@@ -445,7 +445,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // ROTINA AUTOMÁTICA: Detectar produtos sem vender há mais de 5 dias
   useEffect(() => {
-    if (!isHydratedRef.current || products.length === 0) return;
+    if (hydratedStorageKey !== getStorageKey() || products.length === 0) return;
 
     const now = Date.now();
     const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
@@ -495,7 +495,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       }
     });
-  }, [products, sales, tasks, user?.id]);
+  }, [products, sales, tasks, user?.id, hydratedStorageKey, getStorageKey]);
   const addProduct = (
     newProdData: Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'userId'>,
     debitFromCapital: boolean = false

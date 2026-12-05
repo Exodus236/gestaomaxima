@@ -96,16 +96,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Metas do Mês & Patente da Loja */}
-      <GoalAndRankCard
-        onOpenGoalModal={onOpenGoalModal}
-        onOpenRankModal={onOpenRankModal}
-      />
-
-      <StoreInsightsPanel />
-
-      {/* 6 Indicadores Principais (KPI Cards) com bordas sincronizadas à Patente */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* Indicadores Principais com bordas sincronizadas à Patente */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {/* 1. Capital disponível */}
         <div className={`p-5 rounded-2xl bg-white dark:bg-slate-900 border ${summaryCardBorder} shadow-xs hover:shadow-md transition`}>
           <div className="flex items-center justify-between mb-3">
@@ -202,7 +194,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
 
-        {/* 6. Tarefas pendentes */}
+        {/* 6. Faturamento total */}
+        <div className={`p-5 rounded-2xl bg-white dark:bg-slate-900 border ${summaryCardBorder} shadow-xs hover:shadow-md transition`}>
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Faturamento Total
+            </span>
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-white font-mono-numbers">
+            {formatCurrency(summary.totalFaturamento)}
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            {summary.totalVendasRealizadas} vendas no histórico da loja
+          </p>
+        </div>
+
+        {/* 7. Tarefas pendentes */}
         <div className={`p-5 rounded-2xl bg-white dark:bg-slate-900 border ${summaryCardBorder} shadow-xs hover:shadow-md transition`}>
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -232,6 +242,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
       </div>
+
+      {/* Metas do Mês & Patente da Loja */}
+      <GoalAndRankCard
+        onOpenGoalModal={onOpenGoalModal}
+        onOpenRankModal={onOpenRankModal}
+      />
+
+      <StoreInsightsPanel />
 
       {/* Barra de Distribuição de Patrimônio da Loja */}
       <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
