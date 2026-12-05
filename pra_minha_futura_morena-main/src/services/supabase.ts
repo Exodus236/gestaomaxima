@@ -282,7 +282,10 @@ export async function syncProductToSupabase(product: Product, userId?: string) {
       if (error.message?.includes('user_id') || error.code === 'PGRST204' || error.code === '42703') {
         const fallback = { ...payload };
         delete fallback.user_id;
-        await supabase.from('products').upsert(fallback);
+        const { error: fallbackError } = await supabase.from('products').upsert(fallback);
+        if (fallbackError) {
+          console.error('Erro ao sincronizar produto sem user_id com Supabase:', fallbackError);
+        }
       } else {
         console.error('Erro ao sincronizar produto com Supabase:', error);
       }
@@ -308,7 +311,10 @@ export async function syncSaleToSupabase(sale: Sale, userId?: string) {
       if (error.message?.includes('user_id') || error.code === 'PGRST204' || error.code === '42703') {
         const fallback = { ...payload };
         delete fallback.user_id;
-        await supabase.from('sales').upsert(fallback);
+        const { error: fallbackError } = await supabase.from('sales').upsert(fallback);
+        if (fallbackError) {
+          console.error('Erro ao sincronizar venda sem user_id com Supabase:', fallbackError);
+        }
       } else {
         console.error('Erro ao sincronizar venda com Supabase:', error);
       }
@@ -334,7 +340,10 @@ export async function syncTransactionToSupabase(tx: FinancialTransaction, userId
       if (error.message?.includes('user_id') || error.code === 'PGRST204' || error.code === '42703') {
         const fallback = { ...payload };
         delete fallback.user_id;
-        await supabase.from('financial_transactions').upsert(fallback);
+        const { error: fallbackError } = await supabase.from('financial_transactions').upsert(fallback);
+        if (fallbackError) {
+          console.error('Erro ao sincronizar transação sem user_id com Supabase:', fallbackError);
+        }
       } else {
         console.error('Erro ao sincronizar transação com Supabase:', error);
       }
@@ -352,7 +361,10 @@ export async function syncTaskToSupabase(task: StoreTask, userId?: string) {
       if (error.message?.includes('user_id') || error.code === 'PGRST204' || error.code === '42703') {
         const fallback = { ...payload };
         delete fallback.user_id;
-        await supabase.from('store_tasks').upsert(fallback);
+        const { error: fallbackError } = await supabase.from('store_tasks').upsert(fallback);
+        if (fallbackError) {
+          console.error('Erro ao sincronizar tarefa sem user_id com Supabase:', fallbackError);
+        }
       } else {
         console.error('Erro ao sincronizar tarefa com Supabase:', error);
       }
@@ -385,13 +397,16 @@ export async function syncSettingsToSupabase(capital: number, pixKey: string, us
     const { error } = await supabase.from('store_settings').upsert(payload);
     if (error) {
       if (error.message?.includes('user_id') || error.code === 'PGRST204' || error.code === '42703') {
-        await supabase.from('store_settings').upsert({
+        const { error: fallbackError } = await supabase.from('store_settings').upsert({
           id: 'primary_store',
           store_name: storeName,
           pix_key: pixKey,
           capital_balance: capital,
           updated_at: new Date().toISOString(),
         });
+        if (fallbackError) {
+          console.error('Erro ao sincronizar configurações sem user_id com Supabase:', fallbackError);
+        }
       } else {
         console.error('Erro ao sincronizar configurações com Supabase:', error);
       }
